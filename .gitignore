@@ -1,6 +1,6 @@
 # gitignore template from github
 # Binaries for programs and plugins
-pubsub
+pubsub_rabbitmq
 *.exe
 *.exe~
 *.dll
