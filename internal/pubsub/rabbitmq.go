@@ -4,18 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	r "github.com/PotatoesInHD/pubsub_rabbitmq/internal/routing"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-type enumQType int
+type EnumQType int
 
 const (
-	Durable enumQType = iota
+	Durable EnumQType = iota
 	Transient
 )
 
-func (s enumQType) IsDurable() bool {
+func (s EnumQType) IsDurable() bool {
+	// little helper function to get boolean values from the EnumQType
 	return s == Durable
 }
 
@@ -32,17 +32,19 @@ func PublishJSON[T any](ch *amqp.Channel, exchange, key string, val T) error {
 	return nil
 }
 
-func DeclareAndBind(conn *amqp.Connection, exchange, qName, key string, qType enumQType) (*amqp.Channel, amqp.Queue, error) {
+func DeclareAndBind(conn *amqp.Connection, exchange, qName, key string, qType EnumQType) (*amqp.Channel, amqp.Queue, error) {
 	amqpCh, err := conn.Channel()
 	if err != nil {
-		return nil, amqp.Queue{}, fmt.Errorf("amqp conn channel: %v\n", err)
+		return nil, amqp.Queue{}, fmt.Errorf("amqp conn channel: %w", err)
 	}
-	ampqQ, err := amqpCh.QueueDeclare(qName, qType.IsDurable(), !qType.IsDurable(), !qType.IsDurable(), false, nil)
+	amqpQ, err := amqpCh.QueueDeclare(qName, qType.IsDurable(), !qType.IsDurable(), !qType.IsDurable(), false, nil)
 	if err != nil {
-		return nil, amqp.Queue{}, fmt.Errorf("amqp queue declare: %v\n", err)
+		amqpCh.Close()
+		return nil, amqp.Queue{}, fmt.Errorf("amqp queue declare: %w", err)
 	}
-	if err := amqpCh.QueueBind(qName, r.PauseKey, exchange, false, nil); err != nil {
-		return nil, amqp.Queue{}, fmt.Errorf("amqp queue bind: %v\n", err)
+	if err := amqpCh.QueueBind(qName, key, exchange, false, nil); err != nil {
+		amqpCh.Close()
+		return nil, amqp.Queue{}, fmt.Errorf("amqp queue bind: %w", err)
 	}
-	return amqpCh, ampqQ, nil
+	return amqpCh, amqpQ, nil
 }

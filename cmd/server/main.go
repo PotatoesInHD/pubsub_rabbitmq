@@ -12,7 +12,7 @@ import (
 
 func main() {
 	fmt.Println("Starting Peril server...")
-
+	// make connection to rabbitmq
 	addr := "amqp://guest:guest@localhost:5672/"
 	conn, err := amqp.Dial(addr)
 	if err != nil {
@@ -20,22 +20,20 @@ func main() {
 	}
 	defer conn.Close()
 	fmt.Println("Connection successful!")
-
+	// create amqp channel
 	amqpCh, err := conn.Channel()
 	if err != nil {
 		log.Fatalf("amqp channel: %v", err)
 	}
-	playState := routing.PlayingState{
-
-		IsPaused: true,
-	}
+	// publish message
+	playState := routing.PlayingState{IsPaused: true}
 	err = pubsub.PublishJSON(amqpCh, routing.ExchangePerilDirect, routing.PauseKey, playState)
 	if err != nil {
 		log.Println(err)
 	}
-
+	// waits for keyboard interrupt - ctrl+c
 	signalChan := make(chan os.Signal, 1)
 	signal.Notify(signalChan, os.Interrupt)
 	<-signalChan
-	fmt.Println("Shutting down server!")
+	fmt.Println("\nShutting down server!")
 }
