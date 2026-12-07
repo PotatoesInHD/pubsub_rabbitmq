@@ -2,13 +2,12 @@ package main
 
 import (
 	"fmt"
-	"github.com/PotatoesInHD/pubsub_rabbitmq/internal/gamelogic"
+	gl "github.com/PotatoesInHD/pubsub_rabbitmq/internal/gamelogic"
 	ps "github.com/PotatoesInHD/pubsub_rabbitmq/internal/pubsub"
 	r "github.com/PotatoesInHD/pubsub_rabbitmq/internal/routing"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"log"
-	"os"
-	"os/signal"
+	"strings"
 )
 
 func main() {
@@ -22,7 +21,7 @@ func main() {
 	defer conn.Close()
 	fmt.Println("Connection successful!")
 	// get user name
-	username, err := gamelogic.ClientWelcome()
+	username, err := gl.ClientWelcome()
 	if err != nil {
 		log.Println(err)
 	}
@@ -32,9 +31,44 @@ func main() {
 	if err != nil {
 		log.Fatalf("declare and binding: %v", err)
 	}
-	// waits for keyboard interrupt - ctrl+c
-	signalChan := make(chan os.Signal, 1)
-	signal.Notify(signalChan, os.Interrupt)
-	<-signalChan
-	fmt.Println("\nShutting down client!")
+	// create new game state
+	gameState := gl.NewGameState(username)
+
+infiniteLoop:
+	for {
+		words := gl.GetInput()
+		if len(words) == 0 {
+			continue
+		}
+		word := strings.ToLower(words[0])
+
+		switch word {
+		case "spawn":
+			if err := gameState.CommandSpawn(words); err != nil {
+				log.Println(err)
+				continue
+			}
+		case "move":
+			_, err := gameState.CommandMove(words)
+			if err != nil {
+				log.Println(err)
+				continue
+			}
+			fmt.Println("Army movement successful!")
+		case "status":
+			gameState.CommandStatus()
+			continue
+		case "help":
+			gl.PrintClientHelp()
+			continue
+		case "spam":
+			fmt.Println("Spamming not allowed yet!")
+			continue
+		case "quit":
+			break infiniteLoop
+		default:
+			log.Println("unknown command")
+			continue
+		}
+	}
 }

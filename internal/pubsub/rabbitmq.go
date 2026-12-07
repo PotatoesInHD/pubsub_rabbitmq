@@ -20,6 +20,8 @@ func (s EnumQType) IsDurable() bool {
 }
 
 func PublishJSON[T any](ch *amqp.Channel, exchange, key string, val T) error {
+	// Marge: Do you think I should publish it?
+	// Homer: You know what I say, publish or perish!
 	jsonBytes, err := json.Marshal(val)
 	if err != nil {
 		return err
