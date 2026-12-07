@@ -37,5 +37,4 @@ func main() {
 	signal.Notify(signalChan, os.Interrupt)
 	<-signalChan
 	fmt.Println("\nShutting down client!")
-
 }

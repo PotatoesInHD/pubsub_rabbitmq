@@ -2,12 +2,13 @@ package main
 
 import (
 	"fmt"
+	"github.com/PotatoesInHD/pubsub_rabbitmq/internal/gamelogic"
 	"github.com/PotatoesInHD/pubsub_rabbitmq/internal/pubsub"
-	"github.com/PotatoesInHD/pubsub_rabbitmq/internal/routing"
+	r "github.com/PotatoesInHD/pubsub_rabbitmq/internal/routing"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"log"
-	"os"
-	"os/signal"
+
+	"strings"
 )
 
 func main() {
@@ -25,15 +26,30 @@ func main() {
 	if err != nil {
 		log.Fatalf("amqp channel: %v", err)
 	}
-	// publish message
-	playState := routing.PlayingState{IsPaused: true}
-	err = pubsub.PublishJSON(amqpCh, routing.ExchangePerilDirect, routing.PauseKey, playState)
-	if err != nil {
-		log.Println(err)
+	// print help instructions
+	gamelogic.PrintServerHelp()
+
+infiniteLoop:
+	for {
+		words := gamelogic.GetInput()
+		if len(words) == 0 {
+			continue
+		}
+		var playState r.PlayingState
+		word := strings.ToLower(words[0])
+
+		switch word {
+		case "pause":
+			playState = r.PlayingState{IsPaused: true}
+		case "resume":
+			playState = r.PlayingState{IsPaused: false}
+		case "quit":
+			break infiniteLoop
+		default:
+			log.Println("unknown command")
+		}
+		if err = pubsub.PublishJSON(amqpCh, r.ExchangePerilDirect, r.PauseKey, playState); err != nil {
+			log.Println(err)
+		}
 	}
-	// waits for keyboard interrupt - ctrl+c
-	signalChan := make(chan os.Signal, 1)
-	signal.Notify(signalChan, os.Interrupt)
-	<-signalChan
-	fmt.Println("\nShutting down server!")
 }
