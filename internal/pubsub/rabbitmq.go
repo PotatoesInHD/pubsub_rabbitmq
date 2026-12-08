@@ -20,6 +20,27 @@ func (s EnumQType) IsDurable() bool {
 	return s == Durable
 }
 
+type AckType int
+
+const (
+	Ack AckType = iota
+	NackRequeue
+	NackDiscard
+)
+
+func (a AckType) String() string {
+	switch a {
+	case Ack:
+		return "AckType: 'Ack'"
+	case NackDiscard:
+		return "AckType: 'NackDiscard'"
+	case NackRequeue:
+		return "AckType: 'NackRequeue'"
+	default:
+		return "AckType: 'Unknown'"
+	}
+}
+
 func PublishJSON[T any](ch *amqp.Channel, exchange, key string, val T) error {
 	// Marge: Do you think I should publish it?
 	// Homer: You know what I say, publish or perish!
@@ -35,7 +56,7 @@ func PublishJSON[T any](ch *amqp.Channel, exchange, key string, val T) error {
 	return nil
 }
 
-func SubscribeJson[T any](conn *amqp.Connection, exchange, qName, key string, qType EnumQType, handler func(T)) error {
+func SubscribeJson[T any](conn *amqp.Connection, exchange, qName, key string, qType EnumQType, handler func(T) AckType) error {
 	amqpCh, _, err := DeclareAndBind(conn, exchange, qName, key, qType)
 	if err != nil {
 		return fmt.Errorf("declare and binding: %w", err)
@@ -52,9 +73,21 @@ func SubscribeJson[T any](conn *amqp.Connection, exchange, qName, key string, qT
 				log.Printf("unmarshalling Rx message: %v\n", err)
 				continue
 			}
-			handler(genericT)
-			if err := amqpRx.Ack(false); err != nil {
-				log.Printf("acknowledging Rx message: %v\n", err)
+
+			ackType := handler(genericT)
+			var errSwitch error
+			switch ackType {
+			case Ack:
+				errSwitch = amqpRx.Ack(false)
+			case NackDiscard:
+				errSwitch = amqpRx.Nack(false, false)
+			case NackRequeue:
+				errSwitch = amqpRx.Nack(false, true)
+			default:
+				log.Println("AckType unknown, switch fell through")
+			}
+			if errSwitch != nil {
+				log.Printf("%s fail Rx message: %v\n", ackType.String(), errSwitch)
 			}
 		}
 	}()

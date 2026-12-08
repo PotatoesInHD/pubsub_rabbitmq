@@ -57,13 +57,12 @@ infiniteLoop:
 		if len(words) == 0 {
 			continue
 		}
-		word := strings.ToLower(words[0])
 
+		word := strings.ToLower(words[0])
 		switch word {
 		case "spawn":
 			if err := gameState.CommandSpawn(words); err != nil {
 				log.Println(err)
-				continue
 			}
 		case "move":
 			armyMove, err := gameState.CommandMove(words)
@@ -79,18 +78,14 @@ infiniteLoop:
 			log.Println("movement publish successful!")
 		case "status":
 			gameState.CommandStatus()
-			continue
 		case "help":
 			gl.PrintClientHelp()
-			continue
 		case "spam":
 			fmt.Println("Spamming not allowed yet!")
-			continue
-		case "quit":
+		case "quit", "exit":
 			break infiniteLoop
 		default:
 			log.Println("unknown command")
-			continue
 		}
 	}
 }
