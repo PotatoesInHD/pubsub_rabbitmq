@@ -26,11 +26,26 @@ func main() {
 	if err != nil {
 		log.Println(err)
 	}
+	// create channel
+	amqpCh, err := conn.Channel()
+	if err != nil {
+		log.Fatalf("amqp channel: %v", err)
+	}
 	// create new game state
 	gameState := gl.NewGameState(username)
-	qName := "pause." + username
+	qNamePause := r.PauseKey + "." + username
+	// subscribe to pause resume
 	err = ps.SubscribeJson(
-		conn, r.ExchangePerilDirect, qName, r.PauseKey, ps.Transient, handlerPause(gameState),
+		conn, r.ExchangePerilDirect, qNamePause, r.PauseKey, ps.Transient, handlerPause(gameState),
+	)
+	if err != nil {
+		log.Fatalf("pubsub subscribe: %v", err)
+	}
+	// subscribe to army moves
+	anyPlayerMovesKey := r.ArmyMovesPrefix + ".*"
+	qNameMove := r.ArmyMovesPrefix + "." + username
+	err = ps.SubscribeJson(
+		conn, r.ExchangePerilTopic, qNameMove, anyPlayerMovesKey, ps.Transient, handlerMove(gameState),
 	)
 	if err != nil {
 		log.Fatalf("pubsub subscribe: %v", err)
@@ -51,12 +66,17 @@ infiniteLoop:
 				continue
 			}
 		case "move":
-			_, err := gameState.CommandMove(words)
+			armyMove, err := gameState.CommandMove(words)
 			if err != nil {
 				log.Println(err)
 				continue
 			}
-			fmt.Println("Army movement successful!")
+			log.Println("Army movement successful!")
+			if err := ps.PublishJSON(amqpCh, r.ExchangePerilTopic, qNameMove, armyMove); err != nil {
+				log.Println(err)
+				continue
+			}
+			log.Println("movement publish successful!")
 		case "status":
 			gameState.CommandStatus()
 			continue

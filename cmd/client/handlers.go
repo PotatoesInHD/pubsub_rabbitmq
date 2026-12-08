@@ -12,3 +12,10 @@ func handlerPause(gs *gl.GameState) func(r.PlayingState) {
 		gs.HandlePause(playState)
 	}
 }
+
+func handlerMove(gs *gl.GameState) func(gl.ArmyMove) {
+	return func(armyMove gl.ArmyMove) {
+		defer fmt.Print("> ")
+		gs.HandleMove(armyMove)
+	}
+}
