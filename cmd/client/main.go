@@ -2,12 +2,13 @@ package main
 
 import (
 	"fmt"
+	"log"
+	"strings"
+
 	gl "github.com/PotatoesInHD/pubsub_rabbitmq/internal/gamelogic"
 	ps "github.com/PotatoesInHD/pubsub_rabbitmq/internal/pubsub"
 	r "github.com/PotatoesInHD/pubsub_rabbitmq/internal/routing"
 	amqp "github.com/rabbitmq/amqp091-go"
-	"log"
-	"strings"
 )
 
 func main() {
@@ -25,14 +26,15 @@ func main() {
 	if err != nil {
 		log.Println(err)
 	}
-	// declare and bind queue to exchange
-	queueName := "pause." + username
-	_, _, err = ps.DeclareAndBind(conn, r.ExchangePerilDirect, queueName, r.PauseKey, ps.Transient)
-	if err != nil {
-		log.Fatalf("declare and binding: %v", err)
-	}
 	// create new game state
 	gameState := gl.NewGameState(username)
+	qName := "pause." + username
+	err = ps.SubscribeJson(
+		conn, r.ExchangePerilDirect, qName, r.PauseKey, ps.Transient, handlerPause(gameState),
+	)
+	if err != nil {
+		log.Fatalf("pubsub subscribe: %v", err)
+	}
 
 infiniteLoop:
 	for {
