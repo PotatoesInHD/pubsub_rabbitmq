@@ -26,8 +26,9 @@ func handlerMove(gs *gl.GameState, amqpCh *amqp.Channel) func(gl.ArmyMove) ps.Ac
 			rKEy := r.WarRecognitionsPrefix + "." + gs.Player.Username
 			if err := ps.PublishJSON(amqpCh, r.ExchangePerilTopic, rKEy, publish); err != nil {
 				log.Println(err)
+				return ps.NackRequeue
 			}
-			return ps.NackRequeue
+			return ps.Ack
 		}
 		if outcome == gl.MoveOutComeSafe {
 			return ps.Ack

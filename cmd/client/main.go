@@ -39,7 +39,7 @@ func main() {
 		conn, r.ExchangePerilDirect, qNamePause, r.PauseKey, ps.Transient, handlerPause(gameState),
 	)
 	if err != nil {
-		log.Fatalf("pubsub subscribe: %v", err)
+		log.Fatalf("pause resume subscribe: %v", err)
 	}
 	// subscribe to army moves
 	anyPlayerMovesKey := r.ArmyMovesPrefix + ".*"
@@ -48,7 +48,7 @@ func main() {
 		conn, r.ExchangePerilTopic, qNameMove, anyPlayerMovesKey, ps.Transient, handlerMove(gameState, amqpCh),
 	)
 	if err != nil {
-		log.Fatalf("pubsub subscribe: %v", err)
+		log.Fatalf("army moves subscribe: %v", err)
 	}
 
 	// subscribe to wars
@@ -57,7 +57,7 @@ func main() {
 		conn, r.ExchangePerilTopic, "war", anyPlayerWar, ps.Durable, handlerWar(gameState),
 	)
 	if err != nil {
-		log.Fatalf("pubsub subscribe: %v", err)
+		log.Fatalf("wars subscribe: %v", err)
 	}
 
 infiniteLoop:
