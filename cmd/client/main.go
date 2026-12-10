@@ -45,7 +45,16 @@ func main() {
 	anyPlayerMovesKey := r.ArmyMovesPrefix + ".*"
 	qNameMove := r.ArmyMovesPrefix + "." + username
 	err = ps.SubscribeJson(
-		conn, r.ExchangePerilTopic, qNameMove, anyPlayerMovesKey, ps.Transient, handlerMove(gameState),
+		conn, r.ExchangePerilTopic, qNameMove, anyPlayerMovesKey, ps.Transient, handlerMove(gameState, amqpCh),
+	)
+	if err != nil {
+		log.Fatalf("pubsub subscribe: %v", err)
+	}
+
+	// subscribe to wars
+	anyPlayerWar := r.WarRecognitionsPrefix + ".*"
+	err = ps.SubscribeJson(
+		conn, r.ExchangePerilTopic, "war", anyPlayerWar, ps.Durable, handlerWar(gameState),
 	)
 	if err != nil {
 		log.Fatalf("pubsub subscribe: %v", err)

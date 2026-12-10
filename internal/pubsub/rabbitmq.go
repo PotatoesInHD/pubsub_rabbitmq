@@ -99,7 +99,8 @@ func DeclareAndBind(conn *amqp.Connection, exchange, qName, key string, qType En
 	if err != nil {
 		return nil, amqp.Queue{}, fmt.Errorf("amqp conn channel: %w", err)
 	}
-	amqpQ, err := amqpCh.QueueDeclare(qName, qType.IsDurable(), !qType.IsDurable(), !qType.IsDurable(), false, nil)
+	table := amqp.Table{"x-dead-letter-exchange": "peril_dlx"}
+	amqpQ, err := amqpCh.QueueDeclare(qName, qType.IsDurable(), !qType.IsDurable(), !qType.IsDurable(), false, table)
 	if err != nil {
 		amqpCh.Close()
 		return nil, amqp.Queue{}, fmt.Errorf("amqp queue declare: %w", err)
