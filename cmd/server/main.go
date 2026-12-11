@@ -27,7 +27,7 @@ func main() {
 		log.Fatalf("amqp channel: %v", err)
 	}
 	// declare and bind queue to exchange
-	key := fmt.Sprintf("%s + *", r.GameLogSlug)
+	key := r.GameLogSlug + ".*"
 	_, _, err = ps.DeclareAndBind(conn, r.ExchangePerilTopic, r.GameLogSlug, key, ps.Durable)
 	if err != nil {
 		log.Fatalf("declare and binding: %v", err)

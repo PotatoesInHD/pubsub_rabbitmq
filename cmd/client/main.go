@@ -54,7 +54,7 @@ func main() {
 	// subscribe to wars
 	anyPlayerWar := r.WarRecognitionsPrefix + ".*"
 	err = ps.SubscribeJson(
-		conn, r.ExchangePerilTopic, "war", anyPlayerWar, ps.Durable, handlerWar(gameState),
+		conn, r.ExchangePerilTopic, "war", anyPlayerWar, ps.Durable, handlerWar(gameState, amqpCh),
 	)
 	if err != nil {
 		log.Fatalf("wars subscribe: %v", err)

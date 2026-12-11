@@ -7,6 +7,7 @@ import (
 	r "github.com/PotatoesInHD/pubsub_rabbitmq/internal/routing"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"log"
+	"time"
 )
 
 func handlerPause(gs *gl.GameState) func(r.PlayingState) ps.AckType {
@@ -23,8 +24,8 @@ func handlerMove(gs *gl.GameState, amqpCh *amqp.Channel) func(gl.ArmyMove) ps.Ac
 		outcome := gs.HandleMove(armyMove)
 		if outcome == gl.MoveOutcomeMakeWar {
 			publish := gl.RecognitionOfWar{Attacker: armyMove.Player, Defender: gs.GetPlayerSnap()}
-			rKEy := r.WarRecognitionsPrefix + "." + gs.Player.Username
-			if err := ps.PublishJSON(amqpCh, r.ExchangePerilTopic, rKEy, publish); err != nil {
+			rKey := r.WarRecognitionsPrefix + "." + gs.Player.Username
+			if err := ps.PublishJSON(amqpCh, r.ExchangePerilTopic, rKey, publish); err != nil {
 				log.Println(err)
 				return ps.NackRequeue
 			}
@@ -37,20 +38,42 @@ func handlerMove(gs *gl.GameState, amqpCh *amqp.Channel) func(gl.ArmyMove) ps.Ac
 	}
 }
 
-func handlerWar(gs *gl.GameState) func(gl.RecognitionOfWar) ps.AckType {
+func handlerWar(gs *gl.GameState, amqpCh *amqp.Channel) func(gl.RecognitionOfWar) ps.AckType {
 	return func(rw gl.RecognitionOfWar) ps.AckType {
 		defer fmt.Print("> ")
-		outcome, _, _ := gs.HandleWar(rw)
+		var msg string
+
+		outcome, winner, loser := gs.HandleWar(rw)
 		switch outcome {
 		case gl.WarOutcomeNotInvolved:
 			return ps.NackRequeue
 		case gl.WarOutcomeNoUnits:
 			return ps.NackDiscard
-		case gl.WarOutcomeOpponentWon, gl.WarOutcomeYouWon, gl.WarOutcomeDraw:
-			return ps.Ack
+		case gl.WarOutcomeDraw:
+			msg = fmt.Sprintf("A war between %s and %s resulted in a draw", winner, loser)
+		case gl.WarOutcomeOpponentWon, gl.WarOutcomeYouWon:
+			msg = fmt.Sprintf("%s won a war against %s", winner, loser)
 		default:
 			log.Println("handler war switch fell through")
 			return ps.NackDiscard
 		}
+		if err := CreateGameLog(amqpCh, msg, rw.Attacker.Username); err != nil {
+			log.Println(err)
+			return ps.NackRequeue
+		}
+		return ps.Ack
 	}
+}
+
+func CreateGameLog(amqpCh *amqp.Channel, msg, attacker string) error {
+	publish := r.GameLog{
+		CurrentTime: time.Now(),
+		Message:     msg,
+		Username:    attacker,
+	}
+	rKey := r.GameLogSlug + "." + attacker
+	if err := ps.PublishGob(amqpCh, r.ExchangePerilTopic, rKey, publish); err != nil {
+		return err
+	}
+	return nil
 }

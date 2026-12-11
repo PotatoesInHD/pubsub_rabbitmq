@@ -1,7 +1,9 @@
 package pubsub
 
 import (
+	"bytes"
 	"context"
+	"encoding/gob"
 	"encoding/json"
 	"fmt"
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -41,18 +43,40 @@ func (a AckType) String() string {
 	}
 }
 
+func PublishGob[T any](ch *amqp.Channel, exchange, key string, val T) error {
+	// bigger the gob the better the job
+	var gobBytes bytes.Buffer
+	enc := gob.NewEncoder(&gobBytes)
+	err := enc.Encode(val)
+	if err != nil {
+		return fmt.Errorf("publish gob: %w", err)
+	}
+	amqpPublish := amqp.Publishing{
+		ContentType: "application/gob",
+		Body:        gobBytes.Bytes(),
+	}
+	err = ch.PublishWithContext(context.Background(), exchange, key, false, false, amqpPublish)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
 func PublishJSON[T any](ch *amqp.Channel, exchange, key string, val T) error {
 	// Marge: Do you think I should publish it?
 	// Homer: You know what I say, publish or perish!
 	jsonBytes, err := json.Marshal(val)
 	if err != nil {
-		return err
+		return fmt.Errorf("publish json: %w", err)
 	}
 	amqpPublish := amqp.Publishing{
 		ContentType: "application/json",
 		Body:        jsonBytes,
 	}
-	ch.PublishWithContext(context.Background(), exchange, key, false, false, amqpPublish)
+	err = ch.PublishWithContext(context.Background(), exchange, key, false, false, amqpPublish)
+	if err != nil {
+		return err
+	}
 	return nil
 }
 
