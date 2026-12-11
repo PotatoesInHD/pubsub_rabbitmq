@@ -2,13 +2,13 @@ package main
 
 import (
 	"fmt"
-	"log"
-	"strings"
-
+	"github.com/PotatoesInHD/pubsub_rabbitmq/cmd"
 	gl "github.com/PotatoesInHD/pubsub_rabbitmq/internal/gamelogic"
 	ps "github.com/PotatoesInHD/pubsub_rabbitmq/internal/pubsub"
 	r "github.com/PotatoesInHD/pubsub_rabbitmq/internal/routing"
 	amqp "github.com/rabbitmq/amqp091-go"
+	"log"
+	"strings"
 )
 
 func main() {
@@ -36,7 +36,7 @@ func main() {
 	qNamePause := r.PauseKey + "." + username
 	// subscribe to pause resume
 	err = ps.SubscribeJson(
-		conn, r.ExchangePerilDirect, qNamePause, r.PauseKey, ps.Transient, handlerPause(gameState),
+		conn, r.ExchangePerilDirect, qNamePause, r.PauseKey, ps.Transient, cmd.HandlerPause(gameState),
 	)
 	if err != nil {
 		log.Fatalf("pause resume subscribe: %v", err)
@@ -45,7 +45,7 @@ func main() {
 	anyPlayerMovesKey := r.ArmyMovesPrefix + ".*"
 	qNameMove := r.ArmyMovesPrefix + "." + username
 	err = ps.SubscribeJson(
-		conn, r.ExchangePerilTopic, qNameMove, anyPlayerMovesKey, ps.Transient, handlerMove(gameState, amqpCh),
+		conn, r.ExchangePerilTopic, qNameMove, anyPlayerMovesKey, ps.Transient, cmd.HandlerMove(gameState, amqpCh),
 	)
 	if err != nil {
 		log.Fatalf("army moves subscribe: %v", err)
@@ -54,7 +54,7 @@ func main() {
 	// subscribe to wars
 	anyPlayerWar := r.WarRecognitionsPrefix + ".*"
 	err = ps.SubscribeJson(
-		conn, r.ExchangePerilTopic, "war", anyPlayerWar, ps.Durable, handlerWar(gameState, amqpCh),
+		conn, r.ExchangePerilTopic, "war", anyPlayerWar, ps.Durable, cmd.HandlerWar(gameState, amqpCh),
 	)
 	if err != nil {
 		log.Fatalf("wars subscribe: %v", err)

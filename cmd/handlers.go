@@ -1,4 +1,4 @@
-package main
+package cmd
 
 import (
 	"fmt"
@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-func handlerPause(gs *gl.GameState) func(r.PlayingState) ps.AckType {
+func HandlerPause(gs *gl.GameState) func(r.PlayingState) ps.AckType {
 	return func(playState r.PlayingState) ps.AckType {
 		defer fmt.Print("> ")
 		gs.HandlePause(playState)
@@ -18,7 +18,7 @@ func handlerPause(gs *gl.GameState) func(r.PlayingState) ps.AckType {
 	}
 }
 
-func handlerMove(gs *gl.GameState, amqpCh *amqp.Channel) func(gl.ArmyMove) ps.AckType {
+func HandlerMove(gs *gl.GameState, amqpCh *amqp.Channel) func(gl.ArmyMove) ps.AckType {
 	return func(armyMove gl.ArmyMove) ps.AckType {
 		defer fmt.Print("> ")
 		outcome := gs.HandleMove(armyMove)
@@ -38,7 +38,7 @@ func handlerMove(gs *gl.GameState, amqpCh *amqp.Channel) func(gl.ArmyMove) ps.Ac
 	}
 }
 
-func handlerWar(gs *gl.GameState, amqpCh *amqp.Channel) func(gl.RecognitionOfWar) ps.AckType {
+func HandlerWar(gs *gl.GameState, amqpCh *amqp.Channel) func(gl.RecognitionOfWar) ps.AckType {
 	return func(rw gl.RecognitionOfWar) ps.AckType {
 		defer fmt.Print("> ")
 		var msg string
@@ -76,4 +76,15 @@ func CreateGameLog(amqpCh *amqp.Channel, msg, attacker string) error {
 		return err
 	}
 	return nil
+}
+
+func HandlerGameLog() func(r.GameLog) ps.AckType {
+	return func(gamelog r.GameLog) ps.AckType {
+		defer fmt.Print("> ")
+		if err := gl.WriteLog(gamelog); err != nil {
+			log.Println(err)
+			return ps.NackRequeue
+		}
+		return ps.Ack
+	}
 }
