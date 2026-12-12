@@ -8,7 +8,9 @@ import (
 	r "github.com/PotatoesInHD/pubsub_rabbitmq/internal/routing"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"log"
+	"strconv"
 	"strings"
+	"time"
 )
 
 func main() {
@@ -90,7 +92,23 @@ infiniteLoop:
 		case "help":
 			gl.PrintClientHelp()
 		case "spam":
-			fmt.Println("Spamming not allowed yet!")
+			if len(words) != 2 {
+				log.Println("unknown command")
+			}
+			spamCnt, err := strconv.Atoi(words[1])
+			if err != nil {
+				log.Println("error spam atoi")
+			}
+			for i := 0; i < spamCnt; i++ {
+				msg := gl.GetMaliciousLog()
+				glog := r.GameLog{
+					CurrentTime: time.Now(),
+					Username:    username,
+					Message:     msg,
+				}
+				key := r.GameLogSlug + "." + username
+				ps.PublishGob(amqpCh, r.ExchangePerilTopic, key, glog)
+			}
 		case "quit", "exit":
 			break infiniteLoop
 		default:

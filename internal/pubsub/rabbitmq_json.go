@@ -31,6 +31,9 @@ func SubscribeJson[T any](conn *amqp.Connection, exchange, qName, key string, qT
 	if err != nil {
 		return fmt.Errorf("declare and binding: %w", err)
 	}
+	if err := amqpCh.Qos(10, 0, true); err != nil {
+		return fmt.Errorf("channel qos: %w", err)
+	}
 	amqpRxCh, err := amqpCh.Consume(qName, "", false, false, false, false, nil)
 	if err != nil {
 		return fmt.Errorf("channel consume: %w", err)
